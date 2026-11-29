@@ -4,3 +4,4 @@ node_modules
 dist
 *.sql
 vitaly-reset-link.txt
+.supabase_token

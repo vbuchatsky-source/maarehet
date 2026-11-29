@@ -1,0 +1,33 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#4f46e5"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>שיעורי בית — אדם וטום</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
+<link rel="stylesheet" href="hw.css?v=1">
+<script>window.SB_URL="https://uhwpebxwodcqwvzewsun.supabase.co";window.SB_ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVod3BlYnh3b2RjcXd2emV3c3VuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIwNTAyNjEsImV4cCI6MjEwNzYyNjI2MX0.iKigDccW795GAK8mEAXcqiG5lfrWLNRo0e9VJiAUf1w";</script>
+</head><body>
+<header>
+ <div class="row"><b class="brand">📚 שיעורי בית ומטלות</b><a class="link" href="../">📅 מערכת שעות</a></div>
+ <nav class="kids"><button data-kid="adam">אדם <small>ז4</small><span class="cnt" id="cnt-adam"></span></button><button data-kid="tom">טום <small>ו׳2</small><span class="cnt" id="cnt-tom"></span></button></nav>
+</header>
+<main>
+ <button id="addBtn" class="add">＋ משימה חדשה</button>
+ <section id="open"></section>
+ <details id="doneBox"><summary>✅ בוצעו <span id="doneCnt"></span></summary><div id="done"></div></details>
+ <details id="delBox"><summary>🗑 נמחקו <span id="delCnt"></span></summary><div id="del"></div></details>
+ <p id="status" class="status">טוען…</p>
+</main>
+<div id="modal" class="modalbg hidden"><form class="modal" id="form">
+ <h3 id="fTitle">משימה חדשה</h3>
+ <label>מקצוע<input name="subject" list="subjects" required autocomplete="off"></label>
+ <datalist id="subjects"></datalist>
+ <label>תיאור<textarea name="description" rows="3"></textarea></label>
+ <label>תאריך יעד (לא חובה)<input name="due_date" type="date"></label>
+ <label class="files">צרף תמונה / מסמך<input name="files" type="file" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt"></label>
+ <div class="btns"><button type="submit" class="primary">שמור</button><button type="button" id="fCancel">ביטול</button></div>
+</form></div>
+<input type="file" id="attachInput" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt" hidden>
+<div id="viewer" class="viewer hidden"><img id="vImg" alt=""><div class="vbar"><a id="vDl" class="primary">⬇️ הורדה</a><button id="vClose">✕ סגור</button></div></div>
+<div id="toast"></div>
+<script type="module" src="hw.js?v=1"></script>
+</body></html>

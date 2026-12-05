@@ -3,7 +3,7 @@
 <meta name="theme-color" content="#4f46e5"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>שיעורי בית — אדם וטום</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
-<link rel="stylesheet" href="hw.css?v=1">
+<link rel="stylesheet" href="hw.css?v=2">
 <script>window.SB_URL="https://uhwpebxwodcqwvzewsun.supabase.co";window.SB_ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVod3BlYnh3b2RjcXd2emV3c3VuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIwNTAyNjEsImV4cCI6MjEwNzYyNjI2MX0.iKigDccW795GAK8mEAXcqiG5lfrWLNRo0e9VJiAUf1w";</script>
 </head><body>
 <header>
@@ -22,12 +22,19 @@
  <label>מקצוע<input name="subject" list="subjects" required autocomplete="off"></label>
  <datalist id="subjects"></datalist>
  <label>תיאור<textarea name="description" rows="3"></textarea></label>
+ <label>פרטים נוספים<textarea name="details" rows="4" placeholder="מאיפה זה הגיע, מה המורה אמרה, וכל מידע נוסף"></textarea></label>
  <label>תאריך יעד (לא חובה)<input name="due_date" type="date"></label>
  <label class="files">צרף תמונה / מסמך<input name="files" type="file" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt"></label>
  <div class="btns"><button type="submit" class="primary">שמור</button><button type="button" id="fCancel">ביטול</button></div>
 </form></div>
+<div id="detail" class="modalbg hidden" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+ <div class="modal sheet">
+  <div class="sheet-head"><h3 id="dTitle"></h3><button type="button" id="dClose" aria-label="סגור">✕</button></div>
+  <div id="dBody"></div>
+ </div>
+</div>
 <input type="file" id="attachInput" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt" hidden>
 <div id="viewer" class="viewer hidden"><img id="vImg" alt=""><div class="vbar"><a id="vDl" class="primary">⬇️ הורדה</a><button id="vClose">✕ סגור</button></div></div>
 <div id="toast"></div>
-<script type="module" src="hw.js?v=1"></script>
+<script type="module" src="hw.js?v=2"></script>
 </body></html>

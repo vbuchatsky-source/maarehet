@@ -48,4 +48,12 @@ main{display:flex;height:calc(100vh - 52px)}#gridWrap{flex:1;overflow:auto}
 
 .hwlink{display:inline-flex;align-items:center;gap:4px;background:#4f46e5;color:#fff;text-decoration:none;font-weight:600;border-radius:8px;padding:6px 12px;font-size:15px;white-space:nowrap}.hwlink:hover{background:#4338ca}
 
-.L.sh{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:0 5px;line-height:1.1;padding-top:1px;padding-bottom:1px}.L.sh>div:not(.h){display:inline}.L.sh .t,.L.sh .n{font-size:.9em}.L.nop .n{display:none!important}.L.sh .t{font-weight:500}
+.L{font-size:17px;line-height:1.15;padding:2px 3px}
+.L .t,.L .n{font-size:.92em}
+.L.note{font-size:18px}
+.L.sh{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;align-items:baseline;gap:0 6px;line-height:1.12;padding:1px 3px}
+.L.sh>div:not(.h){display:inline}
+.L.sh .t,.L.sh .n{font-size:.88em;font-weight:500}
+.L.nop .n{display:none!important}
+.L.tight{line-height:1.05;padding:0 2px}
+.L.note.sh,.L.note.tight{display:block;text-align:center;white-space:pre-wrap}

@@ -30,8 +30,10 @@ async function updLessons(ids,patch,noHist){if(!noHist)push();S.lessons.forEach(
 async function updEach(list){push();list.forEach(([id,p])=>Object.assign(S.lessons.find(l=>l.id===id),p));render();await Promise.all(list.map(([id,p])=>sb.from("lessons").update(p).eq("id",id).then(err)))}
 async function delLessons(ids){push();S.lessons=S.lessons.filter(l=>!ids.includes(l.id));ids.forEach(i=>S.sel.delete(i));render();err(await sb.from("lessons").delete().in("id",ids))}
 const nw=t=>esc(t).replace(/(\S+ )?\d{1,2}:\d{2}(-\d{1,2}:\d{2})?/g,m=>`<span class="nw">${m}</span>`);
-function fit(root){root.querySelectorAll(".L").forEach(el=>{let f=el.classList.contains("note")?16:15;el.style.fontSize=f+"px";
- while(f>9&&(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1)){f-=.5;el.style.fontSize=f+"px"}})}
+function fit(root){const ov=el=>el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1;
+ root.querySelectorAll(".L").forEach(el=>{el.classList.remove("sh","nop");const B=el.classList.contains("note")?17:16;
+  const run=min=>{let f=B;el.style.fontSize=f+"px";while(f>min&&ov(el)){f-=.5;el.style.fontSize=f+"px"}return !ov(el)};
+  if(run(12))return;el.classList.add("sh");if(run(14))return;el.classList.add("nop");if(run(12))return;run(9)})}
 addEventListener("resize",()=>fit($("#grid")));
 const shiftBD=(bd,d)=>(bd||[]).map(b=>({...b,start_time:toT(toM(b.start_time)+d),end_time:toT(toM(b.end_time)+d)}));
 

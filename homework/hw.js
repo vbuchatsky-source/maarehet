@@ -25,9 +25,14 @@ function whenLabel(iso) {
 }
 const sortKey = t => [t.due_date || "9999-12-31", t.created_at];
 const cmp = (a, b) => { const x = sortKey(a), y = sortKey(b); return x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : x[1] < y[1] ? -1 : 1; };
+// Manual order (sort_order) first; nulls (legacy) last; then the old due-date / created order.
+const soVal = t => t.sort_order == null ? Infinity : t.sort_order;
+const cmpOpen = (a, b) => { const x = soVal(a), y = soVal(b); return x !== y ? (x < y ? -1 : 1) : cmp(a, b); };
+const openList = k => tasks.filter(t => t.kid === k && !t.deleted && !t.done).sort(cmpOpen);
 const pubUrl = (p, dl) => sb.storage.from(BUCKET).getPublicUrl(p, dl ? { download: dl } : undefined).data.publicUrl;
 
 async function load() {
+  if (drag) { reloadPending = true; return; }
   const { data, error } = await sb.from(T).select("*").order("created_at");
   if (error) { $("#status").textContent = "שגיאה בטעינה: " + error.message; return; }
   tasks = data; render();
@@ -51,6 +56,7 @@ function card(t) {
   let acts;
   if (t.deleted) acts = `<button data-act="restore" title="שחזר">♻️</button>`;
   else acts = `<button data-act="attach" title="צרף קובץ">📎</button><button data-act="edit" title="ערוך">✏️</button><button data-act="delete" title="מחק">🗑</button>`;
+  const handle = (!t.deleted && !t.done) ? `<button type="button" class="drag-handle" aria-label="גרור לשינוי סדר" title="גרור לשינוי סדר">⋮⋮</button>` : "";
   return `<div class="${cls.join(" ")}" data-id="${t.id}">
     ${t.deleted ? "" : `<button class="chk" data-act="toggle" aria-label="בוצע">${t.done ? "✓" : ""}</button>`}
     <div class="body">
@@ -60,7 +66,7 @@ function card(t) {
         <div class="hint">פרטים ›</div>
       </div>
       ${atts ? `<div class="atts">${atts}</div>` : ""}
-    </div><div class="acts">${acts}</div></div>`;
+    </div><div class="acts">${acts}</div>${handle}</div>`;
 }
 
 function kv(label, value, cls) {
@@ -97,7 +103,7 @@ function render() {
     $("#cnt-" + k).textContent = c || "";
   }
   const mine = tasks.filter(t => t.kid === kid);
-  const open = mine.filter(t => !t.deleted && !t.done).sort(cmp);
+  const open = openList(kid);
   const done = mine.filter(t => !t.deleted && t.done).sort((a, b) => (b.done_at || "") < (a.done_at || "") ? -1 : 1);
   const del = mine.filter(t => t.deleted).sort((a, b) => (b.deleted_at || "") < (a.deleted_at || "") ? -1 : 1);
   $("#open").innerHTML = open.length ? open.map(card).join("") : `<div class="empty">🎉 אין משימות פתוחות ל${KIDS[kid]}</div>`;
@@ -108,11 +114,18 @@ function render() {
   document.title = `שיעורי בית — ${KIDS[kid]}`;
 }
 
-async function update(id, patch, msg) {
-  const t = tasks.find(x => x.id === id); Object.assign(t, patch); render();
+async function update(id, patch, msg, undoLabel) {
+  const t = tasks.find(x => x.id === id);
+  let prevRow = null;
+  if (undoLabel) {
+    prevRow = pick(t, Object.keys(patch));
+    try { const { data } = await sb.from(T).select("*").eq("id", id).single(); if (data) prevRow = pick(data, Object.keys(patch)); } catch {}
+  }
+  Object.assign(t, patch); render();
   if (detailing && detailing.id === id) openDetails(t);
   const { error } = await sb.from(T).update(patch).eq("id", id);
   if (error) { toast("שגיאה בשמירה: " + error.message); return load(); }
+  if (undoLabel) pushUndo({ label: undoLabel, ops: [{ type: "update", id, patch: prevRow }] });
   if (msg) toast(msg);
 }
 
@@ -171,9 +184,10 @@ $("#form").onsubmit = async e => {
   };
   if (!row.subject) return;
   closeForm();
-  if (editing) { await update(editing.id, row, "נשמר"); await uploadFiles(editing, files); return; }
+  if (editing) { await update(editing.id, row, "נשמר", "עריכה"); await uploadFiles(editing, files); return; }
   const { data, error } = await sb.from(T).insert({ ...row, kid, source: "ידני" }).select().single();
   if (error) return toast("שגיאה: " + error.message);
+  pushUndo({ label: "הוספת משימה", ops: [{ type: "update", id: data.id, patch: { deleted: true, deleted_at: new Date().toISOString() } }] });
   tasks.push(data); render(); toast("נוסף ✓"); await uploadFiles(data, files);
 };
 $("#addBtn").onclick = () => openForm();
@@ -187,9 +201,9 @@ document.body.addEventListener("click", e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const t = tasks.find(x => x.id === b.closest(".card").dataset.id); const now = new Date().toISOString();
   switch (b.dataset.act) {
-    case "toggle": return update(t.id, { done: !t.done, done_at: t.done ? null : now }, t.done ? "הוחזר לרשימה" : "כל הכבוד! ✓");
-    case "delete": return update(t.id, { deleted: true, deleted_at: now }, "הועבר לנמחקו");
-    case "restore": return update(t.id, { deleted: false, deleted_at: null }, "שוחזר ♻️");
+    case "toggle": return update(t.id, { done: !t.done, done_at: t.done ? null : now }, t.done ? "הוחזר לרשימה" : "כל הכבוד! ✓", t.done ? "סימון כלא בוצע" : "סימון כבוצע");
+    case "delete": return update(t.id, { deleted: true, deleted_at: now }, "הועבר לנמחקו", "מחיקה");
+    case "restore": return update(t.id, { deleted: false, deleted_at: null }, "שוחזר ♻️", "שחזור");
     case "edit": return openForm(t);
     case "attach": attachFor = t; return $("#attachInput").click();
     case "details": return openDetails(t);
@@ -210,6 +224,121 @@ document.addEventListener("keydown", e => {
 });
 $("#vClose").onclick = () => $("#viewer").classList.add("hidden");
 $("#viewer").onclick = e => { if (e.target.id === "viewer") $("#viewer").classList.add("hidden"); };
+
+
+// ---------- Undo (session-only stack; each undo is saved to Supabase) ----------
+const undoStack = [];
+const pick = (o, keys) => Object.fromEntries(keys.filter(k => k in (o || {})).map(k => [k, o[k]]));
+function pushUndo(entry) { undoStack.push(entry); if (undoStack.length > 50) undoStack.shift(); syncUndoBtn(); }
+function syncUndoBtn() {
+  const b = $("#undoBtn"); if (!b) return;
+  b.disabled = undoStack.length === 0;
+  b.title = undoStack.length ? `בטל: ${undoStack[undoStack.length - 1].label} (Ctrl+Z)` : "אין פעולה לביטול";
+}
+let undoing = false;
+async function undo() {
+  if (undoing) return;
+  if (!undoStack.length) return toast("אין פעולה לביטול");
+  undoing = true;
+  const entry = undoStack.pop(); syncUndoBtn();
+  let failed = null;
+  for (const op of entry.ops) {
+    const { error } = await sb.from(T).update(op.patch).eq("id", op.id);
+    if (error) { failed = error; break; }
+    const t = tasks.find(x => x.id === op.id); if (t) Object.assign(t, op.patch);
+  }
+  undoing = false;
+  if (failed) { undoStack.push(entry); syncUndoBtn(); return toast("הביטול נכשל: " + failed.message); }
+  render();
+  if (detailing) { const t = tasks.find(x => x.id === detailing.id); if (t && !t.deleted) openDetails(t); else closeDetails(); }
+  toast("בוטל: " + entry.label);
+  load();
+}
+$("#undoBtn").onclick = () => undo();
+document.addEventListener("keydown", e => {
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+  if (e.code !== "KeyZ" && e.key !== "z" && e.key !== "Z" && e.key !== "ז") return;
+  const el = e.target, typing = el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !["checkbox","radio","button","file"].includes(el.type)) || el.isContentEditable);
+  if (typing && !$("#modal").classList.contains("hidden")) return; // native text undo inside the form
+  e.preventDefault(); undo();
+});
+
+// ---------- Drag to reorder (open list, via the ⋮⋮ handle; mouse + touch) ----------
+let drag = null, reloadPending = false;
+const openBox = $("#open");
+function autoScroll() {
+  if (!drag) return;
+  const hdr = document.querySelector("header").getBoundingClientRect().bottom, edge = 70;
+  let dy = 0;
+  if (drag.y < hdr + edge) dy = -Math.ceil((hdr + edge - drag.y) / 5);
+  else if (drag.y > innerHeight - edge) dy = Math.ceil((drag.y - (innerHeight - edge)) / 5);
+  if (dy) { window.scrollBy(0, dy); reorderAtPointer(); positionDragged(); }
+  drag.raf = requestAnimationFrame(autoScroll);
+}
+function positionDragged() {
+  const c = drag.card;
+  c.style.transform = "none";
+  const top = c.getBoundingClientRect().top;
+  c.style.transform = `translateY(${drag.y - drag.grabDY - top}px)`;
+}
+function reorderAtPointer() {
+  const c = drag.card;
+  const others = [...openBox.querySelectorAll(".card")].filter(x => x !== c);
+  let next = null;
+  for (const o of others) { const r = o.getBoundingClientRect(); if (drag.y < r.top + r.height / 2) { next = o; break; } }
+  if (next) { if (c.nextElementSibling !== next) openBox.insertBefore(c, next); }
+  else if (openBox.lastElementChild !== c) openBox.appendChild(c);
+}
+openBox.addEventListener("pointerdown", e => {
+  const h = e.target.closest(".drag-handle"); if (!h || drag) return;
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  const card = h.closest(".card"); if (!card) return;
+  e.preventDefault();
+  const r = card.getBoundingClientRect();
+  drag = { card, handle: h, pointerId: e.pointerId, y: e.clientY, grabDY: e.clientY - r.top, kid,
+    before: [...openBox.querySelectorAll(".card")].map(x => x.dataset.id), raf: 0 };
+  card.classList.add("dragging"); document.body.classList.add("is-dragging");
+  drag.raf = requestAnimationFrame(autoScroll);
+});
+window.addEventListener("pointermove", e => {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  e.preventDefault();
+  drag.y = e.clientY; reorderAtPointer(); positionDragged();
+});
+async function endDrag(e, cancelled) {
+  if (!drag || (e && e.pointerId !== drag.pointerId)) return;
+  const d = drag; drag = null;
+  cancelAnimationFrame(d.raf);
+  d.card.classList.remove("dragging"); d.card.style.transform = ""; document.body.classList.remove("is-dragging");
+  const after = [...openBox.querySelectorAll(".card")].map(x => x.dataset.id);
+  if (d.kid !== kid) cancelled = true;
+  if (cancelled || after.join() === d.before.join()) { render(); if (reloadPending) { reloadPending = false; load(); } return; }
+  await saveOrder(d.before, after);
+  if (reloadPending) { reloadPending = false; load(); }
+}
+window.addEventListener("pointerup", e => endDrag(e, false));
+window.addEventListener("blur", () => endDrag(null, true));
+window.addEventListener("pointercancel", e => endDrag(e, true));
+
+// Permute the open cards' existing sort_order values into the new visual order,
+// so done/deleted items keep their positions and nothing else shifts.
+async function saveOrder(before, after) {
+  const list = after.map(id => tasks.find(t => t.id === id)).filter(Boolean);
+  const vals = before.map(id => tasks.find(t => t.id === id)).filter(Boolean).map(soVal).sort((a, b) => a - b);
+  let prev = -Infinity;
+  const assigned = list.map((t, i) => { let v = vals[i]; if (!isFinite(v) || v <= prev) v = isFinite(prev) ? prev + 10 : (i + 1) * 10; prev = v; return v; });
+  const changes = [], undoOps = [];
+  list.forEach((t, i) => {
+    if (t.sort_order !== assigned[i]) { undoOps.push({ type: "update", id: t.id, patch: { sort_order: t.sort_order } }); changes.push({ id: t.id, sort_order: assigned[i] }); t.sort_order = assigned[i]; }
+  });
+  render();
+  if (!changes.length) return;
+  const res = await Promise.all(changes.map(c => sb.from(T).update({ sort_order: c.sort_order }).eq("id", c.id)));
+  const err = res.find(r => r.error);
+  if (err) { toast("שגיאה בשמירת הסדר: " + err.error.message); return load(); }
+  pushUndo({ label: "שינוי סדר", ops: undoOps });
+  toast("הסדר נשמר ✓");
+}
 
 sb.channel("hw").on("postgres_changes", { event: "*", schema: "public", table: T }, () => { clearTimeout(window._rl); window._rl = setTimeout(load, 300); }).subscribe();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });

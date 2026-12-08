@@ -7,6 +7,7 @@ const DAYS = ["א׳","ב׳","ג׳","ד׳","ה׳","ו׳","שבת"];
 const $ = s => document.querySelector(s);
 const qp = new URLSearchParams(location.search).get("kid");
 let kid = KIDS[qp] ? qp : (localStorage.getItem("hw_kid") || "adam");
+let noteMode = false, justRestored = null;
 let tasks = [], editing = null, attachFor = null, detailing = null;
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -17,7 +18,7 @@ function dueLabel(s) {
   const d = new Date(s + "T12:00"), n = dayDiff(s);
   let base = `יום ${DAYS[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}` + (d.getFullYear() !== new Date().getFullYear() ? `.${d.getFullYear()}` : "");
   const rel = n < 0 ? ` · באיחור ${-n === 1 ? "יום" : -n + " ימים"}` : n === 0 ? " · היום" : n === 1 ? " · מחר" : "";
-  return "📅 " + base + rel;
+  return base + rel;
 }
 function whenLabel(iso) {
   if (!iso) return "";
@@ -49,24 +50,88 @@ function attsHtml(t) {
     : `<a class="doc" href="${esc(pubUrl(a.path))}" target="_blank" rel="noopener">📄 ${esc(a.name)}</a>`).join("");
 }
 
+// ---------- Folders (one per subject) ----------
+const normSubj = s => String(s || "").replace(/[״”“]/g, '"').replace(/[׳’`]/g, "'").replace(/\s+/g, " ").trim() || "כללי";
+const ICONS = [
+  [/מדמ"?ח|מחשב|תכנות|תוכנה|פייתון|python/i, "💻"],
+  [/ערבית|arab/i, "<span class='ic-ar'>ع</span>"],
+  [/אנגלית|english/i, "🇺🇸"],
+  [/פיזיקה|פיסיקה/, "⚛️"],
+  [/כימיה/, "🧪"],
+  [/ביולוגיה/, "🧬"],
+  [/מדע|טכנולוגיה/, "🔭"],
+  [/מתמטיקה|חשבון|גאומטריה|גיאומטריה|אלגברה/, "<span class='ic-math'>÷×<br>+−</span>"],
+  [/תנ"?ך|תורה|מקרא/, "📜"],
+  [/היסטוריה/, "🏛️"],
+  [/גאוגרפיה|גיאוגרפיה|מולדת/, "🌍"],
+  [/ספרות/, "📖"],
+  [/הבעה|עברית|לשון|שפה/, "<span class='ic-he'>א</span>"],
+  [/ספורט|חנ"?ג|חינוך גופני/, "⚽"],
+  [/אומנות|אמנות|ציור/, "🎨"],
+  [/מוזיקה|מוסיקה|גיטרה/, "🎵"],
+  [/במה|תיאטרון|דרמה/, "🎭"],
+  [/חנוכ|חג/, "🕎"],
+  [/תרבות|מורשת|יהדות/, "🕯️"],
+  [/אזרחות|חינוך/, "🍎"],
+];
+const iconFor = s => { if (s === "*") return "🗂️"; const n = normSubj(s); for (const [re, ic] of ICONS) if (re.test(n)) return ic; return "📁"; };
+const hash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+let selByKid = {}; try { selByKid = JSON.parse(localStorage.getItem("hw_folder") || "{}"); } catch {}
+const curSel = () => selByKid[kid] || "*";
+function setSel(k) { selByKid[kid] = k; localStorage.setItem("hw_folder", JSON.stringify(selByKid)); }
+function folderList() {
+  const recent = Date.now() - 14 * 864e5, m = new Map();
+  for (const t of tasks) {
+    if (t.kid !== kid || t.deleted) continue;
+    if (t.done && !(t.done_at && new Date(t.done_at).getTime() > recent)) continue;
+    const k = normSubj(t.subject);
+    if (!m.has(k)) m.set(k, { key: k, name: t.subject || k, open: 0 });
+    if (!t.done) m.get(k).open++;
+  }
+  const order = (SUBJ[kid] || []).map(normSubj);
+  const idx = k => { const i = order.indexOf(k); return i < 0 ? 999 : i; };
+  return [...m.values()].sort((a, b) => (b.open > 0) - (a.open > 0) || idx(a.key) - idx(b.key) || a.key.localeCompare(b.key, "he"));
+}
+function folderHtml(f, on) {
+  return `<button type="button" class="folder${on ? " on" : ""}${f.open ? "" : " empty"}" role="tab" aria-selected="${on}" data-folder="${esc(f.key)}" title="${esc(f.name)}">
+    <span class="ftab">${esc(f.name)}</span><span class="fic" aria-hidden="true">${iconFor(f.key)}</span>${f.open ? `<span class="badge">${f.open}</span>` : ""}</button>`;
+}
+
+// ---------- Notes ----------
 function card(t) {
   const n = t.due_date ? dayDiff(t.due_date) : null;
-  const cls = ["card"]; if (t.done) cls.push("isdone"); else if (n !== null && n < 0) cls.push("overdue"); else if (n === 0) cls.push("today");
+  const cls = ["card", "note"];
+  cls.push(t.by_kid ? "mine" : "c" + (hash(normSubj(t.subject)) % 4));
+  if (t.done) cls.push("isdone"); else if (n !== null && n < 0) cls.push("overdue"); else if (n === 0) cls.push("today");
+  if (justRestored === t.id) cls.push("pop");
   const atts = attsHtml(t);
   let acts;
   if (t.deleted) acts = `<button data-act="restore" title="שחזר">♻️</button>`;
-  else acts = `<button data-act="attach" title="צרף קובץ">📎</button><button data-act="edit" title="ערוך">✏️</button><button data-act="delete" title="מחק">🗑</button>`;
+  else acts = `<button data-act="attach" title="צרף קובץ" aria-label="צרף קובץ">📎</button><button data-act="edit" title="ערוך" aria-label="ערוך">✏️</button><button data-act="delete" title="מחק" aria-label="מחק">🗑</button>`;
   const handle = (!t.deleted && !t.done) ? `<button type="button" class="drag-handle" aria-label="גרור לשינוי סדר" title="גרור לשינוי סדר">⋮⋮</button>` : "";
-  return `<div class="${cls.join(" ")}" data-id="${t.id}">
-    ${t.deleted ? "" : `<button class="chk" data-act="toggle" aria-label="בוצע">${t.done ? "✓" : ""}</button>`}
+  const showSubj = curSel() === "*" || t.deleted;
+  const who = [t.origin || (t.by_kid ? "" : t.source), t.teacher ? "👩‍🏫 " + t.teacher : ""].filter(Boolean);
+  const rot = ((hash(t.id) % 5) - 2) * 0.45;
+  return `<article class="${cls.join(" ")}" data-id="${t.id}" style="--r:${rot}deg">
+    <span class="tape" aria-hidden="true"></span>
+    ${t.deleted ? "" : `<button class="chk tear" data-act="toggle" aria-label="תלוש את הפתק — בוצע" title="תלוש — בוצע!"><span class="box"></span><small>תלוש</small></button>`}
     <div class="body">
       <div class="body-tap" data-act="details" role="button" tabindex="0" aria-label="פרטים על ${esc(t.subject)}">
-        <div class="subj">${esc(t.subject)}</div>${t.description ? `<div class="desc">${esc(t.description)}</div>` : ""}
-        <div class="meta">${t.due_date ? `<span class="chip due">${dueLabel(t.due_date)}</span>` : ""}<span class="chip">${esc(t.source)}</span>${t.done && t.done_at ? `<span class="chip">בוצע ${new Date(t.done_at).toLocaleDateString("he-IL")}</span>` : ""}</div>
+        ${showSubj || t.by_kid ? `<div class="ntop">${showSubj ? `<span class="subj"><span class="sic">${iconFor(t.subject)}</span> ${esc(t.subject)}</span>` : ""}${t.by_kid ? `<span class="mine-tag">✍️ שלי</span>` : ""}</div>` : ""}
+        <div class="desc">${esc(t.description || t.subject)}</div>
+        ${t.due_date ? `<div class="due">📅 מועד אחרון: ${esc(dueLabel(t.due_date))}</div>` : ""}
+        ${who.length ? `<div class="meta">${who.map(w => `<span class="chip">${esc(w)}</span>`).join("")}</div>` : ""}
         <div class="hint">פרטים ›</div>
       </div>
       ${atts ? `<div class="atts">${atts}</div>` : ""}
-    </div><div class="acts">${acts}</div>${handle}</div>`;
+    </div><div class="acts">${acts}</div>${handle}</article>`;
+}
+function trayNote(t) {
+  const rot = ((hash(t.id) % 7) - 3) * 1.6;
+  return `<div class="card crumple${t.by_kid ? " mine" : ""}" data-id="${t.id}" style="--r:${rot}deg">
+    <button type="button" class="tray-note" data-act="untear" title="החזר לתיקייה">
+      <span class="tn-subj">${esc(t.subject)}</span><span class="tn-desc">${esc(t.description || "")}</span><span class="tn-ok">✓</span></button>
+    <button type="button" class="tn-info" data-act="details" aria-label="פרטים">ⓘ</button></div>`;
 }
 
 function kv(label, value, cls) {
@@ -78,12 +143,13 @@ function openDetails(t) {
   detailing = t;
   $("#dTitle").textContent = t.subject || "פרטי משימה";
   const src = [t.source, t.origin].filter(Boolean).join(" · ");
-  const due = t.due_date ? esc(dueLabel(t.due_date)) : `<span class="muted">לא צוין תאריך הגשה</span>`;
+  const due = t.due_date ? esc("📅 " + dueLabel(t.due_date)) : `<span class="muted">לא צוין תאריך הגשה</span>`;
   const atts = attsHtml(t);
   $("#dBody").innerHTML = `<dl class="kv">
     ${kv("תיאור", t.description ? esc(t.description) : "")}
     ${kv("פרטים", t.details ? esc(t.details) : "")}
     ${kv("ילד", esc(KIDS[t.kid] || t.kid))}
+    ${kv("סוג", t.by_kid ? "✍️ פתק שלי (נוסף על ידי הילד)" : "")}
     ${kv("מקור", esc(src))}
     ${kv("מורה", t.teacher ? esc(t.teacher) : "")}
     ${kv("פורסם", t.posted_at ? esc(whenLabel(t.posted_at)) : "")}
@@ -102,17 +168,129 @@ function render() {
     const c = tasks.filter(t => t.kid === k && !t.deleted && !t.done).length;
     $("#cnt-" + k).textContent = c || "";
   }
+  $("#hello").textContent = `שלום ${KIDS[kid]}! 💛`;
   const mine = tasks.filter(t => t.kid === kid);
-  const open = openList(kid);
+  const folders = folderList();
+  let sel = curSel();
+  if (sel !== "*" && !folders.some(f => f.key === sel)) { sel = "*"; }
+  const all = { key: "*", name: "הכל", open: openList(kid).length };
+  $("#folders").innerHTML = [all, ...folders].map(f => folderHtml(f, f.key === sel)).join("");
+  const selF = sel === "*" ? all : folders.find(f => f.key === sel);
+  $("#ofTab").innerHTML = `<span class="sic">${iconFor(sel)}</span> ${esc(selF.name)}`;
+  $("#paperTitle").textContent = sel === "*" ? "שיעורי בית — הכל" : `שיעורי בית — ${selF.name}`;
+  const open = openList(kid).filter(t => sel === "*" || normSubj(t.subject) === sel);
   const done = mine.filter(t => !t.deleted && t.done).sort((a, b) => (b.done_at || "") < (a.done_at || "") ? -1 : 1);
   const del = mine.filter(t => t.deleted).sort((a, b) => (b.deleted_at || "") < (a.deleted_at || "") ? -1 : 1);
-  $("#open").innerHTML = open.length ? open.map(card).join("") : `<div class="empty">🎉 אין משימות פתוחות ל${KIDS[kid]}</div>`;
-  $("#done").innerHTML = done.map(card).join("") || `<div class="empty">אין</div>`;
+  $("#open").innerHTML = open.length ? open.map(card).join("") : `<div class="empty">🎉 אין משימות פתוחות${sel === "*" ? ` ל${KIDS[kid]}` : " בתיקייה הזו"}</div>`;
+  const TRAY_MAX = 24;
+  $("#done").innerHTML = done.length ? done.slice(0, TRAY_MAX).map(trayNote).join("") + (done.length > TRAY_MAX ? `<div class="tray-more">ועוד ${done.length - TRAY_MAX} פתקים…</div>` : "") : `<div class="empty small">עוד אין פתקים תלושים</div>`;
   $("#del").innerHTML = del.map(card).join("") || `<div class="empty">אין</div>`;
-  $("#doneCnt").textContent = `(${done.length})`; $("#delCnt").textContent = `(${del.length})`;
+  $("#doneCnt").textContent = done.length ? `(${done.length})` : ""; $("#delCnt").textContent = `(${del.length})`;
   $("#subjects").innerHTML = [...new Set([...SUBJ[kid], ...mine.map(t => t.subject)])].map(s => `<option value="${esc(s)}">`).join("");
   document.title = `שיעורי בית — ${KIDS[kid]}`;
+  justRestored = null;
 }
+
+// Tear-off animation: the note peels off and flies into the "נעשה!" tray.
+async function tear(t, el) {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (el && !reduce && el.animate) {
+    const r = el.getBoundingClientRect(), tr = $("#done").getBoundingClientRect();
+    const ghost = el.cloneNode(true); ghost.classList.add("ghost"); ghost.classList.remove("pop");
+    Object.assign(ghost.style, { position: "fixed", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", margin: "0", zIndex: 60, pointerEvents: "none" });
+    document.body.appendChild(ghost); el.style.visibility = "hidden";
+    const tx = (tr.left + tr.width / 2) - (r.left + r.width / 2);
+    const targetY = tr.top > innerHeight - 40 ? innerHeight + 60 : tr.top + Math.min(tr.height, 160) / 2;
+    const ty = targetY - (r.top + r.height / 2);
+    const a = ghost.animate([
+      { transform: "translate(0,0) rotate(0deg) scale(1)", transformOrigin: "100% 0", offset: 0 },
+      { transform: "translate(0,-14px) rotate(-7deg) scale(1.02)", transformOrigin: "100% 0", offset: .22 },
+      { transform: `translate(${tx * .45}px,${ty * .45 - 90}px) rotate(12deg) scale(.72)`, offset: .58 },
+      { transform: `translate(${tx}px,${ty}px) rotate(32deg) scale(.28)`, opacity: .55, offset: 1 }
+    ], { duration: 820, easing: "cubic-bezier(.45,.05,.55,.95)" });
+    await a.finished.catch(() => {}); ghost.remove();
+    const tray = document.querySelector(".tray"); tray.classList.remove("got"); void tray.offsetWidth; tray.classList.add("got");
+  }
+  await update(t.id, { done: true, done_at: new Date().toISOString() }, "נתלש! כל הכבוד ✓", "תלישת פתק");
+}
+
+function openForm(t, asNote) {
+  editing = t || null; noteMode = t ? !!t.by_kid : !!asNote;
+  const f = $("#form"); f.reset();
+  $("#fTitle").textContent = t ? (t.by_kid ? "עריכת הפתק שלי" : "עריכת משימה") : noteMode ? `✍️ פתק חדש של ${KIDS[kid]}` : `משימה חדשה ל${KIDS[kid]}`;
+  $("#form").classList.toggle("note-mode", noteMode);
+  $("#fMore").open = !noteMode || !!(t && (t.details));
+  if (t) {
+    f.subject.value = t.subject;
+    f.description.value = t.description;
+    f.details.value = t.details || "";
+    f.due_date.value = t.due_date || "";
+  } else if (curSel() !== "*") {
+    const fo = folderList().find(x => x.key === curSel()); if (fo) f.subject.value = fo.name;
+  }
+  $("#modal").classList.remove("hidden"); setTimeout(() => (f.subject.value ? f.description : f.subject).focus(), 50);
+}
+function closeForm() { $("#modal").classList.add("hidden"); }
+$("#fCancel").onclick = closeForm;
+$("#modal").onclick = e => { if (e.target.id === "modal") closeForm(); };
+$("#dClose").onclick = closeDetails;
+$("#detail").onclick = e => { if (e.target.id === "detail") closeDetails(); };
+$("#form").onsubmit = async e => {
+  e.preventDefault(); const f = e.target, files = [...f.files.files];
+  const row = {
+    subject: f.subject.value.trim(),
+    description: f.description.value.trim(),
+    details: f.details.value.trim() || null,
+    due_date: f.due_date.value || null
+  };
+  if (!row.subject) return;
+  closeForm();
+  if (editing) { await update(editing.id, row, "נשמר", "עריכה"); await uploadFiles(editing, files); return; }
+  const ins = { ...row, kid, source: noteMode ? "פתק אישי" : "ידני", by_kid: noteMode };
+  const { data, error } = await sb.from(T).insert(ins).select().single();
+  if (error) return toast("שגיאה: " + error.message);
+  pushUndo({ label: noteMode ? "הוספת פתק" : "הוספת משימה", ops: [{ type: "update", id: data.id, patch: { deleted: true, deleted_at: new Date().toISOString() } }] });
+  tasks.push(data); justRestored = data.id; render(); toast(noteMode ? "הפתק נוסף ✍️" : "נוסף ✓"); await uploadFiles(data, files);
+};
+$("#addBtn").onclick = () => openForm(null, true);
+$("#addTaskBtn").onclick = () => openForm(null, false);
+document.querySelectorAll(".kids button").forEach(b => b.onclick = () => { kid = b.dataset.kid; localStorage.setItem("hw_kid", kid); history.replaceState(null, "", "?kid=" + kid); render(); });
+$("#attachInput").onchange = async e => { const files = [...e.target.files]; e.target.value = ""; if (attachFor) await uploadFiles(attachFor, files); };
+
+document.body.addEventListener("click", e => {
+  const fo = e.target.closest("[data-folder]");
+  if (fo) { setSel(fo.dataset.folder); render(); const on = $("#folders .folder.on"); on?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" }); return; }
+  const v = e.target.closest("[data-view]");
+  if (v) { const [id, i] = v.dataset.view.split(":"); const a = tasks.find(t => t.id === id).attachments[+i];
+    $("#vImg").src = pubUrl(a.path); $("#vDl").href = pubUrl(a.path, a.name); $("#viewer").classList.remove("hidden"); return; }
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const el = b.closest(".card"); if (!el) return;
+  const t = tasks.find(x => x.id === el.dataset.id); if (!t) return; const now = new Date().toISOString();
+  switch (b.dataset.act) {
+    case "toggle": return t.done ? update(t.id, { done: false, done_at: null }, "הוחזר לרשימה", "סימון כלא בוצע") : tear(t, el);
+    case "untear": justRestored = t.id; return update(t.id, { done: false, done_at: null }, "הפתק חזר לתיקייה ↩", "החזרת פתק");
+    case "delete": return update(t.id, { deleted: true, deleted_at: now }, "הועבר לנמחקו", "מחיקה");
+    case "restore": return update(t.id, { deleted: false, deleted_at: null }, "שוחזר ♻️", "שחזור");
+    case "edit": return openForm(t);
+    case "attach": attachFor = t; return $("#attachInput").click();
+    case "details": return openDetails(t);
+  }
+});
+document.body.addEventListener("keydown", e => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const b = e.target.closest("[data-act=details]"); if (!b || b.tagName === "BUTTON") return;
+  e.preventDefault();
+  const t = tasks.find(x => x.id === b.closest(".card").dataset.id);
+  if (t) openDetails(t);
+});
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (!$("#viewer").classList.contains("hidden")) return $("#viewer").classList.add("hidden");
+  if (!$("#modal").classList.contains("hidden")) return closeForm();
+  if (!$("#detail").classList.contains("hidden")) return closeDetails();
+});
+$("#vClose").onclick = () => $("#viewer").classList.add("hidden");
+$("#viewer").onclick = e => { if (e.target.id === "viewer") $("#viewer").classList.add("hidden"); };
 
 async function update(id, patch, msg, undoLabel) {
   const t = tasks.find(x => x.id === id);
@@ -157,74 +335,6 @@ async function uploadFiles(task, files) {
     await update(task.id, { attachments: [...(data?.attachments || task.attachments || []), ...add] }, `צורפו ${add.length} קבצים`);
   }
 }
-
-function openForm(t) {
-  editing = t || null; const f = $("#form"); f.reset();
-  $("#fTitle").textContent = t ? "עריכת משימה" : `משימה חדשה ל${KIDS[kid]}`;
-  if (t) {
-    f.subject.value = t.subject;
-    f.description.value = t.description;
-    f.details.value = t.details || "";
-    f.due_date.value = t.due_date || "";
-  }
-  $("#modal").classList.remove("hidden"); setTimeout(() => f.subject.focus(), 50);
-}
-function closeForm() { $("#modal").classList.add("hidden"); }
-$("#fCancel").onclick = closeForm;
-$("#modal").onclick = e => { if (e.target.id === "modal") closeForm(); };
-$("#dClose").onclick = closeDetails;
-$("#detail").onclick = e => { if (e.target.id === "detail") closeDetails(); };
-$("#form").onsubmit = async e => {
-  e.preventDefault(); const f = e.target, files = [...f.files.files];
-  const row = {
-    subject: f.subject.value.trim(),
-    description: f.description.value.trim(),
-    details: f.details.value.trim() || null,
-    due_date: f.due_date.value || null
-  };
-  if (!row.subject) return;
-  closeForm();
-  if (editing) { await update(editing.id, row, "נשמר", "עריכה"); await uploadFiles(editing, files); return; }
-  const { data, error } = await sb.from(T).insert({ ...row, kid, source: "ידני" }).select().single();
-  if (error) return toast("שגיאה: " + error.message);
-  pushUndo({ label: "הוספת משימה", ops: [{ type: "update", id: data.id, patch: { deleted: true, deleted_at: new Date().toISOString() } }] });
-  tasks.push(data); render(); toast("נוסף ✓"); await uploadFiles(data, files);
-};
-$("#addBtn").onclick = () => openForm();
-document.querySelectorAll(".kids button").forEach(b => b.onclick = () => { kid = b.dataset.kid; localStorage.setItem("hw_kid", kid); history.replaceState(null, "", "?kid=" + kid); render(); });
-$("#attachInput").onchange = async e => { const files = [...e.target.files]; e.target.value = ""; if (attachFor) await uploadFiles(attachFor, files); };
-
-document.body.addEventListener("click", e => {
-  const v = e.target.closest("[data-view]");
-  if (v) { const [id, i] = v.dataset.view.split(":"); const a = tasks.find(t => t.id === id).attachments[+i];
-    $("#vImg").src = pubUrl(a.path); $("#vDl").href = pubUrl(a.path, a.name); $("#viewer").classList.remove("hidden"); return; }
-  const b = e.target.closest("[data-act]"); if (!b) return;
-  const t = tasks.find(x => x.id === b.closest(".card").dataset.id); const now = new Date().toISOString();
-  switch (b.dataset.act) {
-    case "toggle": return update(t.id, { done: !t.done, done_at: t.done ? null : now }, t.done ? "הוחזר לרשימה" : "כל הכבוד! ✓", t.done ? "סימון כלא בוצע" : "סימון כבוצע");
-    case "delete": return update(t.id, { deleted: true, deleted_at: now }, "הועבר לנמחקו", "מחיקה");
-    case "restore": return update(t.id, { deleted: false, deleted_at: null }, "שוחזר ♻️", "שחזור");
-    case "edit": return openForm(t);
-    case "attach": attachFor = t; return $("#attachInput").click();
-    case "details": return openDetails(t);
-  }
-});
-document.body.addEventListener("keydown", e => {
-  if (e.key !== "Enter" && e.key !== " ") return;
-  const b = e.target.closest("[data-act=details]"); if (!b) return;
-  e.preventDefault();
-  const t = tasks.find(x => x.id === b.closest(".card").dataset.id);
-  if (t) openDetails(t);
-});
-document.addEventListener("keydown", e => {
-  if (e.key !== "Escape") return;
-  if (!$("#viewer").classList.contains("hidden")) return $("#viewer").classList.add("hidden");
-  if (!$("#modal").classList.contains("hidden")) return closeForm();
-  if (!$("#detail").classList.contains("hidden")) return closeDetails();
-});
-$("#vClose").onclick = () => $("#viewer").classList.add("hidden");
-$("#viewer").onclick = e => { if (e.target.id === "viewer") $("#viewer").classList.add("hidden"); };
-
 
 // ---------- Undo (session-only stack; each undo is saved to Supabase) ----------
 const undoStack = [];

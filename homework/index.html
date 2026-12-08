@@ -1,30 +1,55 @@
 <!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#4f46e5"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f3e6c9"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>שיעורי בית — אדם וטום</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
-<link rel="stylesheet" href="hw.css?v=3">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📒</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playpen+Sans+Hebrew:wght@400;600;700&family=Rubik:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="hw.css?v=4">
 <script>window.SB_URL="https://uhwpebxwodcqwvzewsun.supabase.co";window.SB_ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVod3BlYnh3b2RjcXd2emV3c3VuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIwNTAyNjEsImV4cCI6MjEwNzYyNjI2MX0.iKigDccW795GAK8mEAXcqiG5lfrWLNRo0e9VJiAUf1w";</script>
 </head><body>
-<header>
- <div class="row"><b class="brand">📚 שיעורי בית ומטלות</b><div class="hacts"><button id="undoBtn" class="undo" type="button" disabled aria-label="בטל פעולה אחרונה" title="בטל פעולה אחרונה (Ctrl+Z)">↶</button><a class="link" href="../">📅 מערכת שעות</a></div></div>
- <nav class="kids"><button data-kid="adam">אדם <small>ז4</small><span class="cnt" id="cnt-adam"></span></button><button data-kid="tom">טום <small>ו׳2</small><span class="cnt" id="cnt-tom"></span></button></nav>
+<header class="top">
+ <div class="hello"><span class="pencil" aria-hidden="true">✏️</span><div><b id="hello">שלום!</b><small>מארגן שיעורי בית</small></div></div>
+ <nav class="kids" aria-label="בחירת ילד"><button data-kid="adam"><span class="face">🙂</span>אדם <small>ז4</small><span class="cnt" id="cnt-adam"></span></button><button data-kid="tom"><span class="face">🙂</span>טום <small>ו׳2</small><span class="cnt" id="cnt-tom"></span></button></nav>
+ <div class="hacts"><a class="link" href="../">📅 מערכת שעות</a><button id="undoBtn" class="undo" type="button" disabled aria-label="ביטול פעולה" title="בטל פעולה אחרונה (Ctrl+Z)"><span class="u-ic">↶</span><span class="u-lb">ביטול פעולה</span></button></div>
 </header>
-<main>
- <button id="addBtn" class="add">＋ משימה חדשה</button>
- <section id="open"></section>
- <details id="doneBox"><summary>✅ בוצעו <span id="doneCnt"></span></summary><div id="done"></div></details>
- <details id="delBox"><summary>🗑 נמחקו <span id="delCnt"></span></summary><div id="del"></div></details>
- <p id="status" class="status">טוען…</p>
+<main class="desk">
+ <section class="box" aria-label="מארגן שיעורי בית">
+  <div class="box-in">
+   <div id="folders" class="folders" role="tablist" aria-label="תיקיות לפי מקצוע"></div>
+   <div class="open-folder" id="openFolder">
+    <div class="of-tab" id="ofTab"></div>
+    <div class="paper">
+     <div class="paper-head"><h2 id="paperTitle">שיעורי בית</h2><span class="paper-pencil" aria-hidden="true">✏️</span></div>
+     <section id="open"></section>
+     <button id="addBtn" class="pad" type="button"><span class="plus">➕</span> פתק חדש</button>
+    </div>
+   </div>
+  </div>
+  <div class="plaque"><span>🌿</span> מארגן שיעורי בית <span>☆</span></div>
+ </section>
+ <aside class="tray" aria-label="נעשה">
+  <div class="tray-head">נעשה! <span class="tick">✓</span> <span id="doneCnt" class="tcount"></span></div>
+  <div class="tray-in" id="done"></div>
+  <p class="tray-hint">לחיצה על פתק מחזירה אותו לתיקייה</p>
+  <div class="motto">כל יום צעד קטן –<br>גאווה גדולה! ♡</div>
+ </aside>
+ <section class="extras">
+  <button id="addTaskBtn" class="linkbtn" type="button">＋ משימה מהמורה (עם פרטים וקבצים)</button>
+  <details id="delBox"><summary>🗑 נמחקו <span id="delCnt"></span></summary><div id="del"></div></details>
+  <p id="status" class="status">טוען…</p>
+ </section>
 </main>
 <div id="modal" class="modalbg hidden"><form class="modal" id="form">
- <h3 id="fTitle">משימה חדשה</h3>
+ <h3 id="fTitle">פתק חדש</h3>
  <label>מקצוע<input name="subject" list="subjects" required autocomplete="off"></label>
  <datalist id="subjects"></datalist>
- <label>תיאור<textarea name="description" rows="3"></textarea></label>
- <label>פרטים נוספים<textarea name="details" rows="4" placeholder="מאיפה זה הגיע, מה המורה אמרה, וכל מידע נוסף"></textarea></label>
- <label>תאריך יעד (לא חובה)<input name="due_date" type="date"></label>
- <label class="files">צרף תמונה / מסמך<input name="files" type="file" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt"></label>
+ <label>מה צריך לעשות?<textarea name="description" rows="3"></textarea></label>
+ <label>מועד אחרון (לא חובה)<input name="due_date" type="date"></label>
+ <details class="more" id="fMore"><summary>עוד: פרטים נוספים וקבצים</summary>
+  <label>פרטים נוספים<textarea name="details" rows="4" placeholder="מאיפה זה הגיע, מה המורה אמרה, וכל מידע נוסף"></textarea></label>
+  <label class="files">צרף תמונה / מסמך<input name="files" type="file" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt"></label>
+ </details>
  <div class="btns"><button type="submit" class="primary">שמור</button><button type="button" id="fCancel">ביטול</button></div>
 </form></div>
 <div id="detail" class="modalbg hidden" role="dialog" aria-modal="true" aria-labelledby="dTitle">
@@ -36,5 +61,5 @@
 <input type="file" id="attachInput" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt" hidden>
 <div id="viewer" class="viewer hidden"><img id="vImg" alt=""><div class="vbar"><a id="vDl" class="primary">⬇️ הורדה</a><button id="vClose">✕ סגור</button></div></div>
 <div id="toast"></div>
-<script type="module" src="hw.js?v=3"></script>
+<script type="module" src="hw.js?v=4"></script>
 </body></html>

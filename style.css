@@ -57,3 +57,12 @@ main{display:flex;height:calc(100vh - 52px)}#gridWrap{flex:1;overflow:auto}
 .L.nop .n{display:none!important}
 .L.tight{line-height:1.05;padding:0 2px}
 .L.note.sh,.L.note.tight{display:block;text-align:center;white-space:pre-wrap}
+
+/* copy-image options */
+.shotGrp{position:relative;display:inline-flex;align-items:stretch}.shotGrp #shotBtn{border-radius:0 6px 6px 0;border-left:0}
+.shotGrp .shotOptBtn{border-radius:6px 0 0 6px;padding:4px 7px;font-size:12px}
+.shotOpts{position:absolute;top:calc(100% + 6px);right:0;z-index:70;background:#fff;border:1px solid #ccc;border-radius:10px;box-shadow:0 8px 24px #0003;padding:10px 12px;min-width:200px;font-size:15px;text-align:right}
+.shotOptsT{font-weight:700;font-size:13px;color:#555;margin-bottom:6px}
+.shotOpts label{display:flex;align-items:center;gap:8px;padding:5px 2px;cursor:pointer;white-space:nowrap}.shotOpts input{width:18px;height:18px;margin:0;accent-color:#111}
+.shotOpts .shotGo{width:100%;margin-top:8px;background:#111;color:#fff;border-color:#111}
+

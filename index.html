@@ -1,5 +1,5 @@
 <!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>מערכת שעות</title><link rel="stylesheet" href="style.css?v=15">
+<title>מערכת שעות</title><link rel="stylesheet" href="style.css?v=16">
 <script>window.SB_URL="https://uhwpebxwodcqwvzewsun.supabase.co";window.GOOGLE_ON=true;window.SB_ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVod3BlYnh3b2RjcXd2emV3c3VuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIwNTAyNjEsImV4cCI6MjEwNzYyNjI2MX0.iKigDccW795GAK8mEAXcqiG5lfrWLNRo0e9VJiAUf1w";</script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 </head><body>
@@ -7,7 +7,12 @@
  <div class="brand">📅 <b>מערכת שעות</b></div>
  <a id="hwLink" class="hwlink" href="homework/" aria-label="שיעורי בית">📚 שיעורי בית</a>
  <button id="undoBtn" class="ed" title="בטל (Ctrl+Z)" aria-label="בטל">↶ בטל</button>
- <button id="shotBtn" title="העתק תמונה" aria-label="העתק תמונה">📷 העתק תמונה</button>
+ <span class="shotGrp" id="shotGrp"><button id="shotBtn" title="העתק תמונה" aria-label="העתק תמונה">📷 העתק תמונה</button><button id="shotOptBtn" class="shotOptBtn" title="אפשרויות העתקת תמונה" aria-label="אפשרויות העתקת תמונה" aria-haspopup="true" aria-expanded="false">▾</button>
+  <div id="shotOpts" class="shotOpts hidden" role="group" aria-label="אפשרויות העתקת תמונה"><div class="shotOptsT">אפשרויות העתקת תמונה</div>
+   <label><input type="checkbox" data-shotopt="solid"> כולל סוליד</label>
+   <label><input type="checkbox" data-shotopt="hl" checked> שמור הדגשת סינון</label>
+   <label><input type="checkbox" data-shotopt="yulia" checked> כולל משמרות יוליה</label>
+   <button id="shotGo" class="shotGo">📷 העתק תמונה</button></div></span>
  <label class="f">סינון לפי חוג: <select id="filterSel"></select></label>
  <span class="tabs"><button data-wk="0">השבוע</button><button data-wk="1">שבוע הבא</button></span>
  <label class="f">מערכת: <select id="schedSel"></select></label>
@@ -21,4 +26,4 @@
  <div id="oneoff" class="oneoff" draggable="true">✨<br>אירוע חד פעמי<br><small>גרור ללוח ליצירת אירוע</small></div>
 </aside></main>
 <div id="panel" class="panel hidden"></div><div id="modal" class="modalbg hidden"><div class="modal" id="modalIn"></div></div><div id="toast"></div>
-<script type="module" src="app.js?v=1796313272"></script></body></html>
+<script type="module" src="app.js?v=1797000001"></script></body></html>

@@ -192,14 +192,33 @@ document.addEventListener("keydown",e=>{if(!S.editor)return;const inF=/INPUT|TEX
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"||(e.ctrlKey||e.metaKey)&&e.code==="KeyZ"){e.preventDefault();undo()}
  if(e.key==="Delete"||e.key==="Backspace"){const ids=S.sel.size?[...S.sel]:S.editing?[S.editing]:[];if(ids.length){e.preventDefault();S.editing=null;$("#panel").dataset.k="";delLessons(ids)}}
  if(e.key==="Escape"){S.sel.clear();S.editing=null;render()}});
-$("#shotBtn").onclick=async()=>{const hl=S.hl,sel=S.sel;S.hl=new Set();S.sel=new Set();
+// ---------- copy-image options (persisted) ----------
+const SHOT_DEF={solid:false,hl:true,yulia:true};
+let shotOpts={...SHOT_DEF};try{shotOpts={...SHOT_DEF,...JSON.parse(localStorage.getItem("shotOpts")||"{}")}}catch{}
+const isSolid=l=>/סוליד/.test(l.title||"")||String(l.color||"").toLowerCase()==="#5eead4";
+const isYulia=l=>l.is_oneoff&&l.hide_time&&/יוליה/.test(l.title||"");
+function syncShotOpts(){document.querySelectorAll("#shotOpts [data-shotopt]").forEach(c=>c.checked=!!shotOpts[c.dataset.shotopt])}
+function shotOptsOpen(on){$("#shotOpts").classList.toggle("hidden",!on);$("#shotOptBtn").setAttribute("aria-expanded",on?"true":"false")}
+syncShotOpts();
+$("#shotOptBtn").onclick=e=>{e.stopPropagation();shotOptsOpen($("#shotOpts").classList.contains("hidden"))};
+$("#shotOpts").addEventListener("change",e=>{const k=e.target.dataset.shotopt;if(!k)return;shotOpts[k]=e.target.checked;localStorage.setItem("shotOpts",JSON.stringify(shotOpts))});
+document.addEventListener("pointerdown",e=>{if(!e.target.closest("#shotGrp"))shotOptsOpen(false)});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")shotOptsOpen(false)});
+
+async function copyShot(){shotOptsOpen(false);const hl=S.hl,sel=S.sel;const keepHl=shotOpts.hl&&hl.size>0;
+ // keep the active filter highlight/dim (same classes as on the board) unless "שמור הדגשת סינון" is off
+ if(!keepHl)S.hl=new Set();S.sel=new Set();
  const box=document.createElement("div");box.style.cssText="position:absolute;left:0;top:0;width:1400px;background:#fff;z-index:-1";document.body.appendChild(box);
- try{for(const w of [S.week]){const ls0=w===S.week?S.lessons:err(await sb.from("lessons").select("*").eq("schedule_id",S.active).eq("week_start",w));const ls=ls0.filter(l=>!/סוליד/.test(l.title||"")&&String(l.color||"").toLowerCase()!=="#5eead4");if(!ls.length&&w!==sun(0))continue;
+ try{for(const w of [S.week]){const ls0=w===S.week?S.lessons:err(await sb.from("lessons").select("*").eq("schedule_id",S.active).eq("week_start",w));const ls=ls0.filter(l=>(shotOpts.solid||!isSolid(l))&&(shotOpts.yulia||!isYulia(l)));if(!ls.length&&w!==sun(0))continue;
    const t=document.createElement("div");t.className="wkT";if(box.children.length){const hr=document.createElement("div");hr.style.cssText="height:0;border-top:4px solid #333;margin:28px 0 18px";box.appendChild(hr)}t.textContent=wkTitle(w);box.appendChild(t);const g=document.createElement("div");g.className="gridX";g.style.cssText="display:grid;position:relative";
-   g.innerHTML=gridHTML(g,ls,w);g.querySelectorAll(".rr,.cr,#eqW,.h").forEach(e=>e.remove());g.querySelectorAll(".hd").forEach(e=>e.style.position="static");box.appendChild(g);fit(g)}
+   g.innerHTML=gridHTML(g,ls,w);g.querySelectorAll(".rr,.cr,#eqW,.h").forEach(e=>e.remove());g.querySelectorAll(".hd").forEach(e=>e.style.position="static");
+   // html2canvas does not draw CSS outline, so redraw the board's 3px black highlight outline as an outer border
+   g.querySelectorAll(".L.hl").forEach(e=>{const st=e.style;e.style.cssText+=`;top:calc(${st.top} - 3px);height:calc(${st.height} + 6px);right:calc(${st.right} - 3px);width:calc(${st.width} + 6px);border:3px solid #111;outline:none`});
+   box.appendChild(g);fit(g)}
   const c=await html2canvas(box,{scale:2,backgroundColor:"#fff",width:1400,windowWidth:1400,x:0,y:0,scrollX:0,scrollY:0});window._shot=c.toDataURL("image/png");const blob=await new Promise(r=>c.toBlob(r,"image/png"));
   try{await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);toast("התמונה הועתקה")}catch{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="schedule.png";a.click();toast("התמונה הורדה")}}
- finally{box.remove();S.hl=hl;S.sel=sel;render()}};
+ finally{box.remove();S.hl=hl;S.sel=sel;render()}}
+$("#shotBtn").onclick=copyShot;$("#shotGo").onclick=copyShot;
 document.querySelectorAll("[data-wk]").forEach(b=>b.onclick=async()=>{const o=+b.dataset.wk;localStorage.setItem("weekTab",o);S.week=sun(o);S.editing=null;await loadLessons()});
 $("#mkNext").onclick=async()=>{const src=err(await sb.from("lessons").select("*").eq("schedule_id",S.active).eq("week_start",sun(0)));
  if(src.length)err(await sb.from("lessons").insert(src.map(l=>({...pick(l),week_start:sun(1)}))));localStorage.setItem("weekTab",1);S.week=sun(1);await loadLessons();toast("שבוע הבא נוצר כהעתק")};
